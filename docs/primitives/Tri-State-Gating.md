@@ -51,13 +51,23 @@ When later enabled, activation is directed rather than random. This is useful fo
 
 ## Practical use in the current HERA supervisor
 
-The existing multi-layer supervisor can be extended with an explicit impedance flag on memory anchors and intermediate results:
+Tri-state gating is wired into the supervisor (`src/hera/gating.py`,
+`src/hera/supervisor.py`):
 
-- Only LOW_Z + enabled items contribute to checks or repair.
-- Failed or low-integrity items can be forced HI_Z (quarantine) instead of remaining able to influence future steps.
-- The Controller’s verdict can include an enable decision that changes the active set for the next cycle.
+- Memory anchors and intermediate results carry an explicit impedance
+  flag. Only LOW_Z + enabled items contribute to checks or repair.
+- Failed or low-integrity items are forced HI_Z (quarantine) instead of
+  remaining able to influence future steps: inconsistent anchors go
+  HI_Z (−0), capacity-evicted anchors go HI_Z (+0), failed outputs go
+  HI_Z (−0), and repaired-but-unverified outputs stay HI_Z (+0) until
+  a gatekeeper enables them.
+- The Controller's verdict lands through
+  `HERAStabilitySupervisor.apply_enable(packet_id)`, which moves a
+  quarantined packet back to LOW_Z and changes the active set for the
+  next cycle.
 
-This turns the soft “repair on failure” path into a harder structural isolation path when needed.
+This turns the soft "repair on failure" path into a harder structural
+isolation path when needed.
 
 ## Simulation note (from prior work)
 
