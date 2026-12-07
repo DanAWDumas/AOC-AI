@@ -40,6 +40,7 @@ docs/
 ├── MCOS.md
 ├── Mind-Action-Separation.md
 ├── HERA-Supervisor-Prototype.md
+├── primitives/           # Tri-State Gating and related mechanisms
 ├── historical/
 ├── empirical-failures/
 └── philosophical-context/
@@ -55,9 +56,13 @@ python -m pytest tests/ -q
 python examples/hera_example.py
 ```
 
+## Key Primitive
+
+**Tri-State Gating** (`docs/primitives/Tri-State-Gating.md`) supplies a structural isolation mechanism: state can be LOW_Z (driving), HI_Z (isolated), or controlled by an Enable signal from the Observer/Controller. This gives a hard way to keep inactive or low-integrity state from rewriting the baseline.
+
 ## Historical Lineage & Motivation
 
-Earlier dual-process and serial designs (HERA-IDRAM / RAID-RAM / SCC) and documented frontier failure modes (task-locking, session amnesia, absurdity compliance) are preserved in sanitized form under `docs/`. They supply the conceptual and empirical grounding for the role separation enforced by AOC.
+Earlier dual-process and serial designs (HERA-IDRAM / RAID-RAM / SCC) and documented frontier failure modes are preserved in sanitized form under `docs/`. They supply the conceptual and empirical grounding for the role separation enforced by AOC.
 
 ## Scope Note
 
