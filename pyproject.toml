@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aoc-ai"
+version = "0.1.0"
+description = "Actor–Observer–Controller architecture for reliable AI"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "Dan A.W. Dumas", email = "d.dumas.research@gmail.com"}
+]
+license = {text = "All rights reserved"}
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
