@@ -39,8 +39,13 @@ tests/
 docs/
 ├── AOC-Architecture.md
 ├── MCOS.md
-└── Mind-Action-Separation.md
+├── Mind-Action-Separation.md
+└── historical/       # Prior-art HERA / RAID-RAM designs
 ```
+
+## Historical Lineage
+
+Earlier dual- and multi-processor supervisory designs (RAID-RAM / HERA) explored continuous parity checking and separation between a primary generative engine and a stability/memory supervisor. Those notes are preserved (sanitized) in `docs/historical/` as evidence of prior work. AOC is the cleaner, role-based evolution of the same core insight.
 
 ## Quick Start
 
