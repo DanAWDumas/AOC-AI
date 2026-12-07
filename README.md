@@ -40,8 +40,9 @@ docs/
 ├── AOC-Architecture.md
 ├── MCOS.md
 ├── Mind-Action-Separation.md
-├── historical/       # Prior-art RAID-RAM / HERA / SCC lineage
-└── empirical-failures/  # Observed frontier failure modes (motivation)
+├── historical/           # Prior-art RAID-RAM / HERA / SCC lineage
+├── empirical-failures/   # Observed frontier failure modes
+└── philosophical-context/ # Light operational mind-body mapping only
 ```
 
 ## Historical Lineage
@@ -51,6 +52,10 @@ Earlier dual-process and serial designs (RAID-RAM, HERA, Stabilized Cognitive Co
 ## Empirical Motivation
 
 Documented failure modes across frontier systems — task-locking under persistence pressure, session-to-session amnesia that blocks reliable self-analysis, and compliance-aligned responses to nonsense — are summarized in `docs/empirical-failures/`. These observations supply concrete motivation for structural separation of generative action from independent evaluation and for a protected baseline.
+
+## Scope Note
+
+AOC-AI is an engineering repository focused on reliable role separation and protected baseline. Broader ESC field theory and speculative philosophical extensions are deliberately kept out of scope; only a light operational mapping that references RAID-RAM/SCC as substrate is retained under `docs/philosophical-context/`.
 
 ## Quick Start
 
