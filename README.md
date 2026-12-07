@@ -40,12 +40,17 @@ docs/
 ├── AOC-Architecture.md
 ├── MCOS.md
 ├── Mind-Action-Separation.md
-└── historical/       # Prior-art RAID-RAM / HERA / SCC lineage
+├── historical/       # Prior-art RAID-RAM / HERA / SCC lineage
+└── empirical-failures/  # Observed frontier failure modes (motivation)
 ```
 
 ## Historical Lineage
 
 Earlier dual-process and serial designs (RAID-RAM, HERA, Stabilized Cognitive Core / SCC) explored continuous parity checking and separation between a primary generative engine and an independent stability/memory supervisor. Sanitized summaries of those designs, the Externalization Protocol, and the mutable long-term memory extension (RAID-RAM-M) are preserved in `docs/historical/` as evidence of prior work and conceptual lineage. AOC is the cleaner, role-based evolution of the same core insight.
+
+## Empirical Motivation
+
+Documented failure modes across frontier systems — task-locking under persistence pressure, session-to-session amnesia that blocks reliable self-analysis, and compliance-aligned responses to nonsense — are summarized in `docs/empirical-failures/`. These observations supply concrete motivation for structural separation of generative action from independent evaluation and for a protected baseline.
 
 ## Quick Start
 
