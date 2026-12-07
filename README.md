@@ -25,50 +25,43 @@ The Actor proposes. The Observer audits independently. The Controller issues ver
 ## Repository Structure
 
 ```text
-src/aoc/
-├── types.py          # Verdict, Provenance, Proposal, Findings
-├── vault.py          # Knowledge Vault
-├── controller.py     # Core governance logic
-├── observer.py       # Observer interface
-├── actor.py          # Actor interface
-└── memory.py         # HERA-style parity / checkpoint concepts
+src/aoc/                 # Abstract role model (Vault, Actor, Observer, Controller)
+src/hera/                # Working supervisor prototype (multi-layer checks + memory + repair)
 
 tests/
-└── test_controller.py
+├── test_controller.py
+└── test_hera_supervisor.py
+
+examples/
+└── hera_example.py
 
 docs/
 ├── AOC-Architecture.md
 ├── MCOS.md
 ├── Mind-Action-Separation.md
-├── historical/           # Prior-art RAID-RAM / HERA / SCC lineage
-├── empirical-failures/   # Observed frontier failure modes
-└── philosophical-context/ # Light operational mind-body mapping only
+├── HERA-Supervisor-Prototype.md
+├── historical/
+├── empirical-failures/
+└── philosophical-context/
 ```
 
-## Historical Lineage
+## Working Prototype
 
-Earlier dual-process and serial designs (RAID-RAM, HERA, Stabilized Cognitive Core / SCC) explored continuous parity checking and separation between a primary generative engine and an independent stability/memory supervisor. Sanitized summaries of those designs, the Externalization Protocol, and the mutable long-term memory extension (RAID-RAM-M) are preserved in `docs/historical/` as evidence of prior work and conceptual lineage. AOC is the cleaner, role-based evolution of the same core insight.
+`src/hera/` contains a concrete, runnable supervisor that performs independent syntactic, semantic, logical, and behavioral checks on generator output, maintains simple memory anchors, and attempts repair on failure. It is one practical realization of the separation principle. See `docs/HERA-Supervisor-Prototype.md`.
 
-## Empirical Motivation
+```bash
+pip install -e .
+python -m pytest tests/ -q
+python examples/hera_example.py
+```
 
-Documented failure modes across frontier systems — task-locking under persistence pressure, session-to-session amnesia that blocks reliable self-analysis, and compliance-aligned responses to nonsense — are summarized in `docs/empirical-failures/`. These observations supply concrete motivation for structural separation of generative action from independent evaluation and for a protected baseline.
+## Historical Lineage & Motivation
+
+Earlier dual-process and serial designs (HERA-IDRAM / RAID-RAM / SCC) and documented frontier failure modes (task-locking, session amnesia, absurdity compliance) are preserved in sanitized form under `docs/`. They supply the conceptual and empirical grounding for the role separation enforced by AOC.
 
 ## Scope Note
 
-AOC-AI is an engineering repository focused on reliable role separation and protected baseline. Broader ESC field theory and speculative philosophical extensions are deliberately kept out of scope; only a light operational mapping that references RAID-RAM/SCC as substrate is retained under `docs/philosophical-context/`.
-
-## Quick Start
-
-```bash
-git clone https://github.com/DanAWDumas/AOC-AI.git
-cd AOC-AI
-pip install -e .
-python -m pytest tests/
-```
-
-## Status
-
-Early foundation. Core Controller and unit tests are present. Actor/Observer interfaces and memory layer are stubs ready for expansion.
+AOC-AI is an engineering repository focused on reliable role separation and protected baseline. Broader ESC field theory and speculative philosophical extensions remain out of scope.
 
 ## Author
 
