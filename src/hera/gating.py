@@ -81,9 +81,15 @@ class TriStateGate:
         self._packets[packet_id] = packet
         return packet
 
+    def _get_packet(self, packet_id: str) -> GatedPacket:
+        try:
+            return self._packets[packet_id]
+        except KeyError:
+            raise KeyError(f"Unknown packet_id: {packet_id!r}") from None
+
     def enable(self, packet_id: str, source: str = "controller") -> GatedPacket:
         """Move a packet to LOW_Z (driving). Reversible isolation."""
-        packet = self._packets[packet_id]
+        packet = self._get_packet(packet_id)
         packet.state = GateState.LOW_Z
         packet.polarity = Polarity.NONE
         packet.reason = None
@@ -98,7 +104,7 @@ class TriStateGate:
         source: Optional[str] = None,
     ) -> GatedPacket:
         """Force a packet to HI_Z (quarantine). Content is kept."""
-        packet = self._packets[packet_id]
+        packet = self._get_packet(packet_id)
         packet.state = GateState.HI_Z
         packet.polarity = polarity
         packet.reason = reason
@@ -106,10 +112,10 @@ class TriStateGate:
         return packet
 
     def state_of(self, packet_id: str) -> GateState:
-        return self._packets[packet_id].state
+        return self._get_packet(packet_id).state
 
     def get(self, packet_id: str) -> GatedPacket:
-        return self._packets[packet_id]
+        return self._get_packet(packet_id)
 
     def active_packets(self, kind: Optional[str] = None) -> List[GatedPacket]:
         """LOW_Z packets, in registration order. Optionally filtered by kind."""
