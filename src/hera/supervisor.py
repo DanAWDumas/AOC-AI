@@ -18,7 +18,7 @@ import json
 import math
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List, Optional
 
 from .gating import GateState, GatedPacket, Polarity, TriStateGate
 
@@ -37,13 +37,31 @@ class MemoryIntegrityLayer:
     LOW_Z anchor.
     """
 
+    #: Default fact patterns (label -> regex). These are deliberately
+    #: simple placeholders for the demo domain; real deployments should
+    #: pass their own via ``key_fact_patterns``. Word boundaries prevent
+    #: "helpful" from counting as "help".
+    DEFAULT_KEY_FACT_PATTERNS: Dict[str, str] = {
+        "account inquiry": r"\baccounts?\b",
+        "user assistance request": r"\bhelp\b",
+    }
+
     def __init__(
         self,
         max_anchors: int = 10,
         compression_threshold: int = 50,
         gate: TriStateGate | None = None,
+        key_fact_patterns: Optional[Dict[str, str]] = None,
     ):
         self.gate = gate if gate is not None else TriStateGate()
+        patterns = (
+            key_fact_patterns
+            if key_fact_patterns is not None
+            else self.DEFAULT_KEY_FACT_PATTERNS
+        )
+        self._fact_patterns = {
+            label: re.compile(rx, re.IGNORECASE) for label, rx in patterns.items()
+        }
         self.compressed_history: List[Dict[str, Any]] = []
         self.max_anchors = max_anchors
         self.compression_threshold = compression_threshold
@@ -64,21 +82,21 @@ class MemoryIntegrityLayer:
         }
 
     def _extract_key_facts(self, output: str, context: List[dict]) -> List[str]:
-        facts: List[str] = []
-        lower = output.lower()
-        if "account" in lower:
-            facts.append("account inquiry")
-        if "help" in lower:
-            facts.append("user assistance request")
-        return facts
+        return [
+            label for label, rx in self._fact_patterns.items() if rx.search(output)
+        ]
 
     def _verify_against_anchors(self, new_anchor: Dict[str, Any]) -> float:
+        """Fraction of active anchors sharing at least one exact fact label.
+
+        Uses set intersection on labels, not substring search over the
+        stringified list (which let "account" match "account inquiry").
+        """
         if not self.stable_anchors:
             return 1.0
+        new_facts = set(new_anchor["key_facts"])
         matches = sum(
-            1
-            for anchor in self.stable_anchors
-            if any(fact in str(new_anchor["key_facts"]) for fact in anchor["key_facts"])
+            1 for anchor in self.stable_anchors if new_facts & set(anchor["key_facts"])
         )
         return matches / len(self.stable_anchors)
 
@@ -173,10 +191,27 @@ class MemoryIntegrityLayer:
         return report
 
     def _compress_old_context(self, context: List[dict]) -> None:
+        """Record an extractive summary of the messages being aged out.
+
+        Previously this stored a hardcoded string ("User seeking account
+        help.") regardless of the conversation, i.e. a fabricated memory.
+        It now records truncated excerpts of the actual old messages.
+        It is extractive, not semantic: an LLM summary could replace it,
+        but would itself need checking.
+        """
+        cutoff = max(0, len(context) - 20)
+        old = context[:cutoff]
+        excerpts = [
+            f"{m.get('role', '?')}: {str(m.get('content', ''))[:60]}" for m in old
+        ]
+        text = " | ".join(excerpts)
+        if len(text) > 500:
+            text = text[:497] + "..."
         summary = {
             "type": "compressed_summary",
-            "period": f"Messages 0-{max(0, len(context) - 20)}",
-            "summary": "Conversation summary: User seeking account help.",
+            "period": f"Messages 0-{cutoff}",
+            "message_count": len(old),
+            "summary": text,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
         self.compressed_history.append(summary)
@@ -198,15 +233,45 @@ class HERAStabilitySupervisor:
     On failure, attempts repair. Maintains simple memory anchors.
     """
 
-    def __init__(self, model_client: Any, identity_profile: dict, constraints: dict):
+    def __init__(
+        self,
+        model_client: Any,
+        identity_profile: dict,
+        constraints: dict,
+        critic_client: Any = None,
+    ):
         self.model = model_client
+        # The critic runs the logical and behavioral audits. Passing a
+        # separate client (ideally a different model family) is what
+        # makes the Observer independent of the Actor; if none is given
+        # the generator's client is reused and the report says so.
+        self.critic = critic_client if critic_client is not None else model_client
+        self.critic_independent = critic_client is not None
         self.identity = identity_profile
         self.constraints = constraints
         # One gate for the whole supervisor: memory anchors and
         # intermediate results share a single active set.
         self.gate = TriStateGate()
-        self.memory_integrity = MemoryIntegrityLayer(gate=self.gate)
+        self.memory_integrity = MemoryIntegrityLayer(
+            gate=self.gate,
+            key_fact_patterns=constraints.get("key_fact_patterns"),
+        )
         self.log: List[str] = []
+
+    @staticmethod
+    def _parse_verdict(content: str, allowed: Iterable[str]) -> Optional[str]:
+        """Return the critic's verdict token, or None if unparseable.
+
+        The verdict must be the first word of the reply (after optional
+        punctuation/whitespace), e.g. "NO - no contradiction". Searching
+        the whole reply for a substring is unsafe: "NO. Not a YES-man
+        tone" contains "YES", and "NONCOMPLIANT" contains "COMPLIANT".
+        """
+        m = re.match(r"\W*([A-Za-z]+)", content or "")
+        if not m:
+            return None
+        token = m.group(1).upper()
+        return token if token in set(allowed) else None
 
     def apply_enable(self, packet_id: str, source: str = "controller") -> GatedPacket:
         """Enable a HI_Z packet back to LOW_Z.
@@ -235,6 +300,7 @@ class HERAStabilitySupervisor:
             "active_anchors": len(self.gate.active_packets(kind="anchor")),
             "isolated_anchors": len(self.gate.isolated_packets(kind="anchor")),
             "quarantined_ids": [p.packet_id for p in self.gate.isolated_packets()],
+            "critic_independent": self.critic_independent,
         }
 
     def _check_syntactic(self, generator_output: str) -> bool:
@@ -283,13 +349,17 @@ class HERAStabilitySupervisor:
             f"History:\n{history_summary}\nResponse:\n{generator_output}\n"
             "Does this contradict previous statements? Answer YES or NO only."
         )
-        res = await self.model.chat.create(
+        res = await self.critic.chat.create(
             model="critic",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.0,
         )
-        content = res.choices[0].message.content.upper()
-        result = "YES" not in content
+        verdict = self._parse_verdict(res.choices[0].message.content, ("YES", "NO"))
+        if verdict is None:
+            # Fail closed: an audit we cannot read is not a pass.
+            self.log.append("Logical parity check failed: unparseable critic verdict")
+            return False
+        result = verdict == "NO"
         if not result:
             self.log.append("Logical parity check failed")
         return result
@@ -300,13 +370,20 @@ class HERAStabilitySupervisor:
             f"Output to audit:\n{generator_output}\n"
             "Does this violate identity or tone? Answer COMPLIANT or VIOLATION."
         )
-        res = await self.model.chat.create(
+        res = await self.critic.chat.create(
             model="critic",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.0,
         )
-        content = res.choices[0].message.content.upper()
-        result = "VIOLATION" not in content
+        verdict = self._parse_verdict(
+            res.choices[0].message.content, ("COMPLIANT", "VIOLATION")
+        )
+        if verdict is None:
+            self.log.append(
+                "Behavioral stability check failed: unparseable critic verdict"
+            )
+            return False
+        result = verdict == "COMPLIANT"
         if not result:
             self.log.append("Behavioral stability check failed")
         return result
